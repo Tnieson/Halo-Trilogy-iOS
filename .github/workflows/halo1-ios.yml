@@ -12,8 +12,9 @@ concurrency:
 
 jobs:
   build-ipa:
-    # Upstream build script requires an Apple Silicon (arm64) Mac and full Xcode.
-    runs-on: xcode-27
+    # Reuse the Bitrise Mac self-hosted runner already used by OttoTracker.
+    # The Halo CE build requires Apple Silicon and a full Xcode installation.
+    runs-on: bitrise-runner-Mac
     timeout-minutes: 180
 
     steps:
