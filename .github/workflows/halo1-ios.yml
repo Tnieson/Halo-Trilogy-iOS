@@ -1,0 +1,60 @@
+name: Halo 1 iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: halo1-ios-ipa
+  cancel-in-progress: false
+
+jobs:
+  build-ipa:
+    # Upstream build script requires an Apple Silicon (arm64) Mac and full Xcode.
+    runs-on: xcode-27
+    timeout-minutes: 180
+
+    steps:
+      - name: Show build environment
+        run: |
+          uname -a
+          test "$(uname -m)" = "arm64"
+          xcodebuild -version
+          python3 --version
+
+      - name: Install build dependencies
+        run: |
+          brew install cmake ninja llvm lld sdl3 pkgconf
+
+      - name: Fetch pinned Halo CE iOS source
+        run: |
+          git init halo-ce-ios
+          cd halo-ce-ios
+          git remote add origin https://github.com/NicholasDominici/halo-ce-ios.git
+          git fetch --depth 1 origin b25500030da4016163391e4cc71ba6584674ced8
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "b25500030da4016163391e4cc71ba6584674ced8"
+
+      - name: Build unsigned iPhone IPA
+        working-directory: halo-ce-ios
+        run: |
+          mkdir -p dist
+          python3 tools/ios_build.py \
+            --unsigned \
+            --ipa dist/Halo-CE-iOS-unsigned.ipa \
+            --jobs 2 \
+            --bundle-id com.tnieson.haloce
+          test -s dist/Halo-CE-iOS-unsigned.ipa
+          ls -lh dist/Halo-CE-iOS-unsigned.ipa*
+
+      - name: Upload IPA and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: halo1-ios-unsigned-ipa
+          path: |
+            halo-ce-ios/dist/Halo-CE-iOS-unsigned.ipa
+            halo-ce-ios/dist/Halo-CE-iOS-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14
